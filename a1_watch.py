@@ -268,13 +268,18 @@ def main():
                          sorted(done), [t["display_name"] for t in pending])
                 return 0
 
+            # Oracle often accepts only the first request of a run, so take turns
+            # on which target and which size goes first (one step per 5 minutes).
+            turn = int(time.time() // 300)
+            if pending:
+                k = turn % len(pending)
+                pending = pending[k:] + pending[:k]
             stop_round = False
             for target in pending:
                 if stop_round:
                     break
-                for shape in target["shapes"]:
-                    if attempts:
-                        time.sleep(30)  # spacing, to stay under Oracle's request limit
+                k = (turn // 2) % len(target["shapes"])
+                for shape in target["shapes"][k:] + target["shapes"][:k]:
                     attempts += 1
                     kind, detail, inst = attempt(compute, cfg, target, shape, attempts)
                     last_result = "%s (%s)" % (kind, detail)
