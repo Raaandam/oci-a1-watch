@@ -50,7 +50,7 @@ jobs:
 
       - name: Try to launch (every attempt is logged)
         if: ${{ !inputs.test_email }}
-        run: python a1_watch.py --config config.json --run-for 480 --result-dir out
+        run: python a1_watch.py --config config.json --run-for 60 --result-dir out
 
       - name: Fake a launch to test the email step
         if: ${{ inputs.test_email }}
