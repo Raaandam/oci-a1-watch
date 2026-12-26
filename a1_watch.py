@@ -220,6 +220,8 @@ def main():
                     help="send one test notification on every configured channel and exit")
     args = ap.parse_args()
     cfg = load_config(args.config)
+    # micro-free was launched on 2026-12-26. Only the A1 server is still wanted.
+    cfg["targets"] = [t for t in cfg["targets"] if t["display_name"] == "a1-free"]
     setup_logging(cfg)
     note = Notifier(cfg)
 
@@ -268,18 +270,14 @@ def main():
                          sorted(done), [t["display_name"] for t in pending])
                 return 0
 
-            # Oracle often accepts only the first request of a run, so take turns
-            # on which target and which size goes first (one step per 5 minutes).
-            turn = int(time.time() // 300)
-            if pending:
-                k = turn % len(pending)
-                pending = pending[k:] + pending[:k]
+            # One launch request per run, so Oracle does not rate limit it.
+            # The two sizes take turns (one step per 2 minutes).
+            turn = int(time.time() // 120)
             stop_round = False
             for target in pending:
                 if stop_round:
                     break
-                k = (turn // 2) % len(target["shapes"])
-                for shape in target["shapes"][k:] + target["shapes"][:k]:
+                for shape in [target["shapes"][turn % len(target["shapes"])]]:
                     attempts += 1
                     kind, detail, inst = attempt(compute, cfg, target, shape, attempts)
                     last_result = "%s (%s)" % (kind, detail)
