@@ -273,6 +273,8 @@ def main():
                 if stop_round:
                     break
                 for shape in target["shapes"]:
+                    if attempts:
+                        time.sleep(30)  # spacing, to stay under Oracle's request limit
                     attempts += 1
                     kind, detail, inst = attempt(compute, cfg, target, shape, attempts)
                     last_result = "%s (%s)" % (kind, detail)
