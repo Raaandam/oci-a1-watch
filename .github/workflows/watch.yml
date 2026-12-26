@@ -1,0 +1,68 @@
+name: watch
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: a1-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet oci
+
+      - name: Write credentials and config
+        env:
+          OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          WATCH_CONFIG: ${{ secrets.WATCH_CONFIG }}
+          USER_DATA: ${{ secrets.USER_DATA }}
+          SSH_PUB: ${{ secrets.SSH_PUB }}
+        run: |
+          umask 077
+          mkdir -p ~/.oci out
+          printf '%s\n' "$OCI_CONFIG" > ~/.oci/config
+          printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem
+          printf '%s\n' "$WATCH_CONFIG" > config.json
+          printf '%s\n' "$USER_DATA" > cloud-init-keepalive.yaml
+          printf '%s\n' "$SSH_PUB" > ssh_key.pub
+
+      - name: Try to launch (every attempt is logged)
+        run: python a1_watch.py --config config.json --run-for 480 --result-dir out
+
+      - name: Email me (GitHub sends an issue notification to the account email)
+        if: ${{ always() && hashFiles('out/launched.txt') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "@${{ github.repository_owner }} your Oracle free server is ready."
+            echo
+            cat out/launched.txt
+            echo
+            echo "The public IP is in the ntfy alert and in the Oracle console."
+          } > out/body.md
+          gh issue create --repo "${{ github.repository }}" \
+            --title "Oracle free server ready" --body-file out/body.md
+
+      - name: Stop the schedule once both servers exist
+        if: ${{ always() && hashFiles('out/all_done') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable watch.yml --repo "${{ github.repository }}"
