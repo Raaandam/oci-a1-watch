@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      test_email:
+        description: "Only test the email step (no launch attempts)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,7 +49,12 @@ jobs:
           printf '%s\n' "$SSH_PUB" > ssh_key.pub
 
       - name: Try to launch (every attempt is logged)
+        if: ${{ !inputs.test_email }}
         run: python a1_watch.py --config config.json --run-for 480 --result-dir out
+
+      - name: Fake a launch to test the email step
+        if: ${{ inputs.test_email }}
+        run: echo "TEST ONLY, nothing was launched." > out/launched.txt
 
       - name: Email me (GitHub sends an issue notification to the account email)
         if: ${{ always() && hashFiles('out/launched.txt') != '' }}
